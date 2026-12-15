@@ -461,7 +461,7 @@ button.tool:disabled { opacity: .45; cursor: default; }
 }
 #creator-credit a:hover, .creator-credit-gate a:hover { background: var(--lime-deep); }
 
-/* 제목 앞 피클·뮤즈(졸리)·그록봇 로고 */
+/* 제목 앞 피클·뮤즈·그록봇 로고 */
 h1 .title-logos { display: inline-flex; align-items: center; gap: 4px; vertical-align: -6px; margin-right: 2px; }
 h1 .title-logos img { width: 26px; height: 26px; display: block; }
 #login-gate h1 .title-logos img { width: 34px; height: 34px; }
