@@ -30,7 +30,15 @@ async function api(path, options = {}) {
       ...(options.headers || {}),
     },
   });
-  if (resp.status === 401) { logout(); throw new Error("세션 만료"); }
+  if (resp.status === 401 || resp.status === 403) {
+    // 만료된 세션뿐 아니라 허용 목록에서 빠진 계정도 빈 방에 남기지 않고 로그인 화면으로
+    const denied = resp.status === 403;
+    logout();
+    $("#login-error").textContent = denied
+      ? "허용되지 않은 계정입니다. 다시 로그인해 주세요."
+      : "세션이 만료되었습니다. 다시 로그인해 주세요.";
+    throw new Error(denied ? "허용되지 않은 계정" : "세션 만료");
+  }
   if (!resp.ok) {
     const data = await resp.json().catch(() => ({}));
     throw new Error(data.detail || `요청 실패 (${resp.status})`);
@@ -631,13 +639,14 @@ $("#briefing-toggle").addEventListener("click", () => {
 
 // 모바일은 기본 접힘(대화부터 보이게), 사용자가 펼친 적 있으면 그 선택 유지
 const briefingPref = sessionStorage.getItem("ai-office-briefing-collapsed");
-if (briefingPref === "1" || (briefingPref === null && window.matchMedia("(max-width: 640px)").matches)) {
+if (briefingPref === "1" || (briefingPref === null && window.matchMedia("(max-width: 768px)").matches)) {
   $("#briefing-grid").hidden = true;
   $("#briefing-toggle").setAttribute("aria-expanded", "false");
   $("#briefing-arrow").textContent = "▸";
 }
 
-// 설정 패널(참가·방식·토론·상한·기록) 숨기기: 기본 보이기, 숨기면 선택 유지
+// 설정 패널(참가·방식·토론·상한·기록) 숨기기: 모바일은 기본 숨김(대화 영역 확보),
+// 숨김/보임 선택은 기기에 유지한다.
 function setControlsHidden(hidden) {
   $("#controls").hidden = hidden;
   $("#controls-toggle").setAttribute("aria-expanded", String(!hidden));
@@ -647,9 +656,14 @@ function setControlsHidden(hidden) {
 $("#controls-toggle").addEventListener("click", () => {
   const hidden = !$("#controls").hidden;
   setControlsHidden(hidden);
-  localStorage.setItem("ai-office-controls-hidden", hidden ? "1" : "");
+  localStorage.setItem("ai-office-controls-hidden", hidden ? "1" : "0");
 });
-if (localStorage.getItem("ai-office-controls-hidden") === "1") setControlsHidden(true);
+const controlsPref = localStorage.getItem("ai-office-controls-hidden");
+if (controlsPref === "1" ||
+    (controlsPref === null &&
+     window.matchMedia("(max-width: 768px)").matches)) {
+  setControlsHidden(true);
+}
 
 // ------------------------------------------------------------------ 기록 (저장·요약·비우기)
 
@@ -885,7 +899,7 @@ $("#agenda-toggle").addEventListener("click", () => {
 const agendaPref = localStorage.getItem("ai-office-agenda-collapsed");
 if (agendaPref === "1" ||
     (agendaPref === null &&
-     window.matchMedia("(max-width: 640px)").matches)) {
+     window.matchMedia("(max-width: 768px)").matches)) {
   setAgendaCollapsed(true);
 }
 
