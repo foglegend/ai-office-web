@@ -12,6 +12,8 @@
   --coral: #FF7452;
   --sky: #B9E6FF;
   --lilac: #DCD0FF;
+  --sun: #FFE87C;
+  --sun-deep: #E0B100;
   --peach: #FFE2D2;
   --mint: #D6F4E3;
   --radius-lg: 24px;
@@ -91,7 +93,7 @@ button.toggle.rok.on      { background: var(--sky); border-color: var(--sky); }
 button.toggle.click.on    { background: var(--cream); border-color: var(--lime-deep); }
 button.toggle.butjjang.on { background: var(--peach); border-color: var(--peach); }
 button.toggle.bird.on     { background: var(--mint); border-color: var(--sky); }
-button.toggle.gemini.on   { background: var(--lilac); border-color: var(--navy-2); }
+button.toggle.gemini.on   { background: var(--sun); border-color: var(--sun-deep); }
 button.toggle.claude.on   { background: var(--peach); border-color: var(--coral); }
 button.toggle.gpt.on      { background: var(--line); border-color: var(--muted); }
 button.toggle.nabdori.on  { background: #FFF3B0; border-color: #E9C46A; }
@@ -115,7 +117,7 @@ header, #briefing, #controls, #status-line, #composer { flex: none; }
 .msg.click .bubble    { background: var(--cream); border: 1px solid var(--lime-deep); border-bottom-left-radius: 4px; }
 .msg.butjjang .bubble { background: var(--peach); border-bottom-left-radius: 4px; }
 .msg.bird .bubble     { background: var(--mint); border: 1px solid var(--sky); border-bottom-left-radius: 4px; }
-.msg.gemini .bubble   { background: var(--lilac); border: 1px solid var(--navy-2); border-bottom-left-radius: 4px; }
+.msg.gemini .bubble   { background: var(--sun); border: 1px solid var(--sun-deep); border-bottom-left-radius: 4px; }
 .msg.claude .bubble   { background: var(--peach); border: 1px solid var(--coral); border-bottom-left-radius: 4px; }
 .msg.gpt .bubble      { background: var(--line); border-bottom-left-radius: 4px; }
 .msg.nabdori .bubble  { background: #FFF3B0; border: 1px solid #E9C46A; border-bottom-left-radius: 4px; }
