@@ -4,7 +4,7 @@
 - 참가자 토글(포함/제외), 1:1 버튼, 전체 회의 버튼.
 - 회의 턴 4/6/8/12/20/30 선택(기본 8), 회의 중 +4턴 연장 버튼.
 - 피드 5초 폴링, 회의 n/N 배지, 390px 모바일 대응.
-- 말풍선: 대표님 오른쪽 노랑(#FEE500), 뮤즈 연보라, 피클 민트, 그록 하늘색.
+- 말풍선: 대표님 오른쪽 노랑(#FEE500), 뮤즈 연보라, 피클 민트, 그록 하늘색, 제미나이 노랑(#FFE87C·테두리 #E0B100).
 
 ## 배포 전 설정
 `config.js`의 두 값을 교체하세요. 비밀값은 절대 넣지 않습니다.
@@ -12,6 +12,7 @@
 - `GOOGLE_CLIENT_ID` — Google OAuth 클라이언트 ID (공개 값)
 
 GitHub Pages: 저장소 Settings → Pages → Branch `main` / root.
-대시보드 주소(`https://nabdeuk-ai.github.io/ai-office-web`)를
+대시보드 주소(`https://foglegend.github.io/ai-office-web/`)를
 Google OAuth 승인된 JavaScript 원본과 릴레이 `ALLOWED_ORIGINS`에 등록해야 합니다.
+
 
