@@ -540,7 +540,8 @@ button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #login-gate, header, #briefing, #agendas, #controls-toggle-bar, #controls,
   #status-line, #composer, #reply-bar, #attach-bar, #creator-credit,
-  #conclusion-missing, .reply-btn { display: none !important; }
+  #conclusion-missing, .reply-btn,
+  .summary-card button, .conclusion-card button { display: none !important; }
   #print-title {
     display: block; margin: 0 0 12px; padding: 0 2px 8px;
     font-size: 16px; font-weight: 800; color: var(--navy);
