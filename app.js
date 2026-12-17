@@ -1082,8 +1082,7 @@ function buildPdfStageCss() {
       .join(", ");
     rules.push(`${scoped} { ${decls} }`);
   }
-  rules.push(`${scope} {\n  position: absolute; left: -10000px; top: 0; width: 718px;\n` +
-    `  margin: 0; padding: 0; background: var(--bg); z-index: -1;\n}`);
+  rules.push(`${scope} { width: 100%; margin: 0; padding: 0; background: var(--bg); }`);
   rules.push(`${scope} .wrap { max-width: none; margin: 0; padding-bottom: 24px; }`);
   rules.push(`${scope} header { border-radius: 0; }`);
   // 페이지 경계에서 말풍선·결론 카드가 반으로 잘리지 않게 한다
@@ -1093,17 +1092,22 @@ function buildPdfStageCss() {
   return rules.join("\n");
 }
 
-function waitForStageImages(node) {
-  const imgs = [...node.querySelectorAll("img")];
-  if (!imgs.length) return Promise.resolve();
-  return Promise.all(imgs.map((img) => {
-    if (img.complete) return Promise.resolve();
-    return new Promise((resolve) => {
-      img.addEventListener("load", resolve, { once: true });
-      img.addEventListener("error", resolve, { once: true });
-      setTimeout(resolve, 4000);
-    });
-  }));
+// 첨부 사진이 있으면 먼저 받아 두어 PDF에 빈칸으로 찍히지 않게 한다(최대 4초 대기)
+function preloadExportImages() {
+  const urls = [];
+  for (const item of lastItems) {
+    for (const att of item.attachments || []) {
+      if (att.kind === "image" && att.url) urls.push(CONFIG.RELAY_URL + att.url);
+    }
+  }
+  if (!urls.length) return Promise.resolve();
+  return Promise.all(urls.map((url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = resolve;
+    img.onerror = resolve;
+    setTimeout(resolve, 4000);
+    img.src = url;
+  })));
 }
 
 let pdfSaving = false;
@@ -1119,7 +1123,6 @@ async function savePdf() {
   }
   pdfSaving = true;
   const label = btn.textContent;
-  let stage = null;
   let styleEl = null;
   btn.disabled = true;
   btn.textContent = "저장 중…";
@@ -1130,17 +1133,14 @@ async function savePdf() {
     styleEl.textContent = buildPdfStageCss();
     document.head.appendChild(styleEl);
 
-    stage = document.createElement("div");
-    stage.id = "pdf-stage";
-    stage.setAttribute("aria-hidden", "true");
-    stage.innerHTML = `<div class="wrap">${exportBodyHtml().inner}</div>`;
-    document.body.appendChild(stage);
-
-    await waitForStageImages(stage);
+    await preloadExportImages();
     if (document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (e) { /* 폰트 대기는 실패해도 진행 */ }
     }
 
+    // 이 HTML을 html2pdf가 복제해 화면 밖(opacity 0 오버레이)에서 그린 뒤 PDF로 만든다.
+    // #pdf-stage 스타일이 복제본에도 적용되도록 같은 id로 감싼다.
+    const sourceHtml = `<div id="pdf-stage"><div class="wrap">${exportBodyHtml().inner}</div></div>`;
     await window.html2pdf().set({
       margin: 10,
       filename: `AI-비서실-회의록-${fileStamp()}.pdf`,
@@ -1148,7 +1148,7 @@ async function savePdf() {
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#F7F8FB", logging: false },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["avoid-all", "css", "legacy"] },
-    }).from(stage).save();
+    }).from(sourceHtml).save();
 
     setStatus("회의록을 PDF 파일로 저장했어요.");
   } catch (err) {
@@ -1156,7 +1156,7 @@ async function savePdf() {
     alert("PDF 파일을 만들지 못했어요.\n잠시 후 다시 시도하거나 'HTML 저장'을 이용해 주세요.");
     setStatus("PDF 저장에 실패했어요.");
   } finally {
-    if (stage) stage.remove();
+    document.querySelectorAll(".html2pdf__overlay").forEach((el) => el.remove());
     if (styleEl) styleEl.remove();
     btn.disabled = false;
     btn.textContent = label;
