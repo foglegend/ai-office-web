@@ -781,7 +781,7 @@ $("#clear-btn").addEventListener("click", async () => {
   } catch (err) { setStatus(err.message); }
 });
 
-// ------------------------------------------------------------------ 내보내기 (HTML 저장 · PDF 인쇄)
+// ------------------------------------------------------------------ 내보내기 (HTML 저장)
 
 function hasFeedContent() {
   return !!$("#feed").querySelector(".msg, .pass-line, .summary-card, .conclusion-card");
@@ -1052,22 +1052,6 @@ $("#export-html-btn")?.addEventListener("click", () => {
   downloadFile(`AI-비서실-회의록-${fileStamp()}.html`, buildExportHtml(),
     "text/html;charset=utf-8");
   setStatus("회의록을 HTML 파일로 저장했어요.");
-});
-
-$("#export-pdf-btn")?.addEventListener("click", () => {
-  if (!hasFeedContent()) { alert("인쇄할 대화 내용이 아직 없어요."); return; }
-  const section = $("#conclusion");
-  const grid = $("#conclusion-grid");
-  // 결론 카드가 접혀 있으면 인쇄하는 동안만 펼친다
-  const expand = !section.hidden && grid.hidden;
-  if (expand) grid.hidden = false;
-  const restore = () => {
-    if (expand) grid.hidden = true;
-    window.removeEventListener("afterprint", restore);
-  };
-  window.addEventListener("afterprint", restore);
-  $("#print-sub").textContent = fmtTime(new Date().toISOString());
-  window.print();
 });
 
 // ------------------------------------------------------------------ 결론 카드
