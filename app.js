@@ -1147,7 +1147,12 @@ async function savePdf() {
       image: { type: "jpeg", quality: 0.96 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#F7F8FB", logging: false },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+      // avoid-all은 글 전체(.feed)까지 다음 페이지로 밀어 첫 장을 비우므로,
+      // 말풍선·카드만 페이지 경계에서 잘리지 않게 한다.
+      pagebreak: {
+        mode: ["css", "legacy"],
+        avoid: [".msg", ".pass-line", ".summary-card", ".conclusion-card", ".conclusion"],
+      },
     }).from(sourceHtml).save();
 
     setStatus("회의록을 PDF 파일로 저장했어요.");
