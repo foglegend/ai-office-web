@@ -84,6 +84,16 @@ header h1 {
 }
 #export-html-btn:hover { background: var(--lime-deep); border-color: var(--lime-deep); }
 
+/* 헤더 내보내기 버튼 (PDF 저장) — 네이비2 바탕 + 하늘색 테두리 pill */
+#export-pdf-btn {
+  flex: none; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  padding: 5px 14px; font-size: 13px; font-weight: 800; line-height: 1.25;
+  letter-spacing: -0.035em;
+  border: 1px solid var(--sky); background: var(--navy-2); color: #fff;
+}
+#export-pdf-btn:hover { border-color: var(--lime); color: var(--lime); }
+#export-pdf-btn:disabled { opacity: .7; cursor: progress; }
+
 #controls { padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); }
 #controls-toggle-bar { display: flex; justify-content: flex-end; padding: 4px 12px 0; background: #fff; flex: none; }
 #controls-toggle {
@@ -503,7 +513,7 @@ button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(
   #controls { max-height: 46dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 }
 
-/* 모바일 헤더 한 줄: AI 비서실 · HTML 저장 · 로그아웃 */
+/* 모바일 헤더 한 줄: AI 비서실 · HTML 저장 · PDF 저장 · 로그아웃 */
 @media (max-width: 480px) {
   header { gap: 4px; padding: 8px 10px; }
   header h1 {
@@ -511,7 +521,7 @@ button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(
   }
   header h1 .title-logos { gap: 3px; }
   header h1 .title-logos img { width: 17px; height: 17px; }
-  #export-html-btn {
+  #export-html-btn, #export-pdf-btn {
     padding: 4px 6px; font-size: 10.5px; letter-spacing: -0.05em;
   }
   #logout { padding: 4px 6px; font-size: 10.5px; }
@@ -520,7 +530,7 @@ button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(
   header { gap: 3px; padding: 7px 8px; }
   header h1 { font-size: 13px; }
   header h1 .title-logos img { width: 15px; height: 15px; }
-  #export-html-btn, #logout {
+  #export-html-btn, #export-pdf-btn, #logout {
     padding: 3px 5px; font-size: 10px; letter-spacing: -0.05em;
   }
 }

@@ -1015,12 +1015,26 @@ function exportConclusionHtml() {
     `</div></section>`;
 }
 
-function buildExportHtml() {
-  const now = new Date();
-  const stamp = fmtTime(now.toISOString());
+function exportBodyHtml() {
+  const stamp = fmtTime(new Date().toISOString());
   const agenda = selectedAgendaId
     ? lastAgendas.find((a) => a.id === selectedAgendaId) : null;
   const body = lastItems.map(exportItemHtml).filter(Boolean).join("\n");
+  const inner = `  <header>
+    <h1>AI 비서실 · 회의록</h1>
+    <span class="meta">${escHtml(stamp)} 저장</span>
+  </header>
+  ${agenda ? `<p class="agenda-line">🗂️ 안건: ${escHtml(agenda.title)}</p>` : ""}
+  ${exportConclusionHtml()}
+  <main class="feed">
+${body}
+  </main>
+  <footer>AI 비서실 · 대표님과 비서들의 대화 기록</footer>`;
+  return { stamp, inner };
+}
+
+function buildExportHtml() {
+  const { stamp, inner } = exportBodyHtml();
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -1031,16 +1045,7 @@ function buildExportHtml() {
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>AI 비서실 · 회의록</h1>
-    <span class="meta">${escHtml(stamp)} 저장</span>
-  </header>
-  ${agenda ? `<p class="agenda-line">🗂️ 안건: ${escHtml(agenda.title)}</p>` : ""}
-  ${exportConclusionHtml()}
-  <main class="feed">
-${body}
-  </main>
-  <footer>AI 비서실 · 대표님과 비서들의 대화 기록</footer>
+${inner}
 </div>
 </body>
 </html>
@@ -1053,6 +1058,113 @@ $("#export-html-btn")?.addEventListener("click", () => {
     "text/html;charset=utf-8");
   setStatus("회의록을 HTML 파일로 저장했어요.");
 });
+
+// ------------------------------------------------------------------ PDF 저장 (html2pdf.js)
+
+// EXPORT_CSS의 셀렉터에 #pdf-stage 접두사를 붙여, 화면 전체에 영향을 주지 않고
+// 오프스크린 컨테이너 안에서만 회의록 레이아웃이 적용되게 한다.
+function buildPdfStageCss() {
+  const scope = "#pdf-stage";
+  const stripped = EXPORT_CSS
+    // 화면 폭·인쇄 여부와 상관없이 A4 한 가지 레이아웃으로 그린다
+    .replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "")
+    .replace(/@page[^{]*\{[^{}]*\}/g, "");
+  const rules = [];
+  for (const chunk of stripped.split("}")) {
+    const at = chunk.indexOf("{");
+    if (at < 0) continue;
+    const selectors = chunk.slice(0, at).trim();
+    const decls = chunk.slice(at + 1).trim();
+    if (!selectors || !decls) continue;
+    const scoped = selectors.split(",")
+      .map((s) => s.trim()).filter(Boolean)
+      .map((s) => (s === "body" || s === "html" || s === ":root" ? scope : `${scope} ${s}`))
+      .join(", ");
+    rules.push(`${scoped} { ${decls} }`);
+  }
+  rules.push(`${scope} {\n  position: absolute; left: -10000px; top: 0; width: 718px;\n` +
+    `  margin: 0; padding: 0; background: var(--bg); z-index: -1;\n}`);
+  rules.push(`${scope} .wrap { max-width: none; margin: 0; padding-bottom: 24px; }`);
+  rules.push(`${scope} header { border-radius: 0; }`);
+  // 페이지 경계에서 말풍선·결론 카드가 반으로 잘리지 않게 한다
+  rules.push(`${scope} .msg, ${scope} .conclusion, ${scope} .summary-card,` +
+    ` ${scope} .conclusion-card, ${scope} .pass-line {` +
+    ` page-break-inside: avoid; break-inside: avoid; }`);
+  return rules.join("\n");
+}
+
+function waitForStageImages(node) {
+  const imgs = [...node.querySelectorAll("img")];
+  if (!imgs.length) return Promise.resolve();
+  return Promise.all(imgs.map((img) => {
+    if (img.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+      setTimeout(resolve, 4000);
+    });
+  }));
+}
+
+let pdfSaving = false;
+
+async function savePdf() {
+  const btn = $("#export-pdf-btn");
+  if (!btn || pdfSaving) return;
+  if (!hasFeedContent()) { alert("저장할 대화 내용이 아직 없어요."); return; }
+  if (typeof window.html2pdf !== "function") {
+    alert("PDF 저장 도구(html2pdf.js)를 불러오지 못했어요.\n" +
+      "인터넷 연결을 확인한 뒤 다시 시도해 주세요. 급하면 'HTML 저장'을 이용해 주세요.");
+    return;
+  }
+  pdfSaving = true;
+  const label = btn.textContent;
+  let stage = null;
+  let styleEl = null;
+  btn.disabled = true;
+  btn.textContent = "저장 중…";
+  setStatus("회의록을 PDF 파일로 만들고 있어요…");
+  try {
+    styleEl = document.createElement("style");
+    styleEl.id = "pdf-stage-style";
+    styleEl.textContent = buildPdfStageCss();
+    document.head.appendChild(styleEl);
+
+    stage = document.createElement("div");
+    stage.id = "pdf-stage";
+    stage.setAttribute("aria-hidden", "true");
+    stage.innerHTML = `<div class="wrap">${exportBodyHtml().inner}</div>`;
+    document.body.appendChild(stage);
+
+    await waitForStageImages(stage);
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) { /* 폰트 대기는 실패해도 진행 */ }
+    }
+
+    await window.html2pdf().set({
+      margin: 10,
+      filename: `AI-비서실-회의록-${fileStamp()}.pdf`,
+      image: { type: "jpeg", quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#F7F8FB", logging: false },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+    }).from(stage).save();
+
+    setStatus("회의록을 PDF 파일로 저장했어요.");
+  } catch (err) {
+    console.error("PDF 저장 실패", err);
+    alert("PDF 파일을 만들지 못했어요.\n잠시 후 다시 시도하거나 'HTML 저장'을 이용해 주세요.");
+    setStatus("PDF 저장에 실패했어요.");
+  } finally {
+    if (stage) stage.remove();
+    if (styleEl) styleEl.remove();
+    btn.disabled = false;
+    btn.textContent = label;
+    pdfSaving = false;
+  }
+}
+
+$("#export-pdf-btn")?.addEventListener("click", () => { savePdf(); });
 
 // ------------------------------------------------------------------ 결론 카드
 
