@@ -73,6 +73,24 @@ header h1 {
 }
 #logout:hover { border-color: var(--lime); color: var(--lime); }
 
+/* 헤더 내보내기 버튼 (HTML 저장 · PDF 인쇄) */
+#export-html-btn, #export-pdf-btn {
+  flex: none; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  padding: 5px 14px; font-size: 13px; font-weight: 800; line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+#export-html-btn {
+  border: 1px solid var(--lime); background: var(--lime); color: var(--navy);
+}
+#export-html-btn:hover { background: var(--lime-deep); border-color: var(--lime-deep); }
+#export-pdf-btn {
+  border: 1px solid var(--sky); background: var(--navy-2); color: #fff;
+}
+#export-pdf-btn:hover { border-color: var(--lime); color: var(--lime); }
+
+/* 인쇄 전용 제목(화면에서는 숨김) */
+#print-title { display: none; }
+
 #controls { padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); }
 #controls-toggle-bar { display: flex; justify-content: flex-end; padding: 4px 12px 0; background: #fff; flex: none; }
 #controls-toggle {
@@ -490,4 +508,60 @@ button.invite-chip.on { background: var(--navy); color: #fff; border-color: var(
   #conclusion-grid { max-height: 26dvh; }
   #agenda-list { max-height: 20dvh; }
   #controls { max-height: 46dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* 모바일 헤더 한 줄: AI 비서실 · HTML 저장 · PDF 인쇄 · 로그아웃 */
+@media (max-width: 480px) {
+  header { gap: 4px; padding: 8px 10px; }
+  header h1 {
+    font-size: 14px; min-width: 0; overflow: hidden; white-space: nowrap;
+  }
+  header h1 .title-logos { gap: 3px; }
+  header h1 .title-logos img { width: 17px; height: 17px; }
+  #export-html-btn, #export-pdf-btn {
+    padding: 4px 6px; font-size: 10.5px; letter-spacing: -0.05em;
+  }
+  #logout { padding: 4px 6px; font-size: 10.5px; }
+}
+@media (max-width: 360px) {
+  header { gap: 3px; padding: 7px 8px; }
+  header h1 { font-size: 13px; }
+  header h1 .title-logos img { width: 15px; height: 15px; }
+  #export-html-btn, #export-pdf-btn, #logout {
+    padding: 3px 5px; font-size: 10px; letter-spacing: -0.05em;
+  }
+}
+
+/* ------------------------------------------------------------------ 인쇄(PDF) 모드
+   화면 UI는 숨기고 대화·결론 카드만 여러 쪽에 걸쳐 그대로 인쇄한다. */
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #login-gate, header, #briefing, #agendas, #controls-toggle-bar, #controls,
+  #status-line, #composer, #reply-bar, #attach-bar, #creator-credit,
+  #conclusion-missing, .reply-btn { display: none !important; }
+  #print-title {
+    display: block; margin: 0 0 12px; padding: 0 2px 8px;
+    font-size: 16px; font-weight: 800; color: var(--navy);
+    letter-spacing: -0.035em; border-bottom: 2px solid var(--navy);
+  }
+  #print-title #print-sub {
+    margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  /* 방·대화 영역의 높이 제한과 스크롤을 풀어 전체 대화가 인쇄된다 */
+  #room {
+    display: block; height: auto; max-width: none; margin: 0; overflow: visible;
+  }
+  #feed {
+    display: block; flex: none; height: auto; min-height: 0;
+    max-height: none; overflow: visible; padding: 0;
+  }
+  #conclusion { display: block; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+  /* 접혀 있어도 결론 카드 내용은 인쇄한다 */
+  #conclusion-grid { display: grid !important; max-height: none; overflow: visible; }
+  #conclusion-summary, #conclusion-arrow { display: none; }
+  .msg, .bubble, .summary-card, .conclusion-card, .concl-cell { break-inside: avoid; }
+  .bubble { max-width: 82%; box-shadow: none; }
+  .summary-card, .conclusion-card { max-width: 100%; }
 }

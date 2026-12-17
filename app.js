@@ -781,6 +781,295 @@ $("#clear-btn").addEventListener("click", async () => {
   } catch (err) { setStatus(err.message); }
 });
 
+// ------------------------------------------------------------------ 내보내기 (HTML 저장 · PDF 인쇄)
+
+function hasFeedContent() {
+  return !!$("#feed").querySelector(".msg, .pass-line, .summary-card, .conclusion-card");
+}
+
+function escHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function fileStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-` +
+         `${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
+function downloadFile(filename, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// 저장한 HTML에 내장하는 스타일 (비서실 회의록 샘플과 같은 톤)
+const EXPORT_CSS = `
+:root {
+  --ink: #0E1220; --muted: #69728A; --line: #E5E8F0; --bg: #F7F8FB; --cream: #FFF9F0;
+  --navy: #141B3C; --navy-2: #1D2653; --lime: #D9F76A; --lime-deep: #BEDD3B;
+  --coral: #FF7452; --sky: #B9E6FF; --lilac: #DCD0FF; --sun: #FFE87C; --sun-deep: #E0B100;
+  --peach: #FFE2D2; --mint: #D6F4E3; --radius-md: 18px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  background: var(--bg); color: var(--ink); word-break: keep-all;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.wrap { max-width: 820px; margin: 0 auto; padding-bottom: 32px; }
+header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 18px; background: var(--navy); color: #fff;
+}
+header h1 { font-size: 18px; margin: 0; font-weight: 800; letter-spacing: -0.035em; }
+header .meta { font-size: 12px; color: var(--sky); }
+.agenda-line { margin: 10px 16px 0; font-size: 12px; color: var(--muted); font-weight: 700; }
+.conclusion {
+  margin: 14px 12px 4px; padding: 14px 16px;
+  background: var(--cream); border: 1.5px solid var(--lime-deep); border-radius: 16px;
+  break-inside: avoid;
+}
+.conclusion h2 { margin: 0 0 8px; font-size: 15px; color: var(--navy); letter-spacing: -0.035em; }
+.conclusion .summary { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.conclusion .cells { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.conclusion .cell { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.conclusion .cell h3 { margin: 0 0 6px; font-size: 12.5px; color: var(--navy); font-weight: 800; }
+.conclusion .cell ul { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.55; }
+.conclusion .cell .empty { list-style: none; margin-left: -16px; color: var(--muted); }
+.conclusion .cell .yes { list-style: none; margin-left: -16px; color: var(--coral); font-weight: 800; }
+.feed { padding: 10px 12px 32px; }
+.msg { display: flex; flex-direction: column; margin: 12px 0; break-inside: avoid; }
+.msg.web { align-items: flex-end; }
+.msg:not(.web) { align-items: flex-start; }
+.msg .meta { font-size: 12px; color: var(--muted); margin: 0 6px 4px; font-weight: 600; }
+.bubble {
+  max-width: 84%; padding: 11px 15px; border-radius: var(--radius-md);
+  line-height: 1.55; font-size: 15px; white-space: pre-wrap; word-break: break-word;
+  box-shadow: 0 1px 2px rgba(15,22,45,.05);
+}
+.msg.web .bubble { background: var(--lime); border-bottom-right-radius: 4px; }
+.msg.muse .bubble     { background: var(--lilac); border-bottom-left-radius: 4px; }
+.msg.pickle .bubble   { background: var(--mint); border-bottom-left-radius: 4px; }
+.msg.rok .bubble      { background: var(--sky); border-bottom-left-radius: 4px; }
+.msg.click .bubble    { background: var(--cream); border: 1px solid var(--lime-deep); border-bottom-left-radius: 4px; }
+.msg.butjjang .bubble { background: var(--peach); border-bottom-left-radius: 4px; }
+.msg.bird .bubble     { background: var(--mint); border: 1px solid var(--sky); border-bottom-left-radius: 4px; }
+.msg.gemini .bubble   { background: var(--sun); border: 1px solid var(--sun-deep); border-bottom-left-radius: 4px; }
+.msg.claude .bubble   { background: var(--peach); border: 1px solid var(--coral); border-bottom-left-radius: 4px; }
+.msg.gpt .bubble      { background: var(--line); border-bottom-left-radius: 4px; }
+.msg.nabdori .bubble  { background: #FFF3B0; border: 1px solid #E9C46A; border-bottom-left-radius: 4px; }
+.pass-line { text-align: center; font-size: 12px; color: var(--muted); margin: 6px 0; }
+.summary-card, .conclusion-card {
+  margin: 14px auto; max-width: 92%; background: var(--cream);
+  border: 1px solid var(--lime-deep); border-radius: 18px; padding: 16px 18px;
+  break-inside: avoid;
+}
+.summary-title {
+  font-weight: 800; font-size: 14px; margin-bottom: 8px; color: var(--navy);
+  letter-spacing: -0.035em; line-height: 1.22;
+}
+.summary-body { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; }
+.reply-quote {
+  display: block; background: rgba(255,255,255,.55); border-left: 3px solid var(--navy-2);
+  border-radius: 8px; padding: 6px 10px; margin-bottom: 7px; font-size: 13px; line-height: 1.45;
+}
+.reply-quote strong { display: block; font-size: 11px; color: var(--navy); }
+.reply-quote span { color: var(--muted); }
+.attachments { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.attach-image {
+  display: block; max-width: 100%; max-height: 320px; width: auto;
+  border-radius: 12px; border: 1px solid rgba(20,27,60,.12);
+}
+.attach-file {
+  display: inline-block; background: rgba(255,255,255,.65); border: 1px solid rgba(20,27,60,.15);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700;
+  color: var(--navy); text-decoration: none; word-break: break-all;
+}
+footer { padding: 16px 18px 0; font-size: 12px; color: var(--muted); text-align: center; }
+@page { margin: 12mm; }
+@media print {
+  body { background: #fff; }
+  .wrap { max-width: none; padding-bottom: 0; }
+  header { border-radius: 0; }
+}
+@media (max-width: 480px) {
+  header { padding: 11px 14px; }
+  header h1 { font-size: 16px; }
+  .bubble { max-width: 92%; font-size: 14px; }
+  .conclusion { margin: 12px 8px 0; padding: 12px; }
+  .conclusion .cells { grid-template-columns: 1fr; }
+  .feed { padding: 8px 8px 24px; }
+}
+`;
+
+function exportBubbleHtml(source, text, at, item) {
+  const list = [];
+  list.push(`<div class="msg ${escHtml(source)}">`);
+  let meta = `${AVATARS[source] || ""} ${NAMES[source] || source}`.trim();
+  if (item.turn_index && item.meeting_turns > 1) {
+    meta += ` · ${item.mode === "free" ? "발언" : "회의"} ` +
+            `${item.turn_index}/${item.meeting_turns}`;
+  }
+  if (at) meta += ` · ${fmtTime(at)}`;
+  list.push(`<div class="meta">${escHtml(meta)}</div>`);
+  list.push(`<div class="bubble">`);
+  const quote = item.reply_quote;
+  if (quote) {
+    list.push(`<div class="reply-quote"><strong>↩ ${escHtml(quote.name)}에게 답글</strong>` +
+              `<span>${escHtml(quote.text)}</span></div>`);
+  }
+  const atts = item.attachments || [];
+  const showText = !(text === "(첨부 파일)" && atts.length);
+  if (showText && text) list.push(`<span>${escHtml(text)}</span>`);
+  if (atts.length) {
+    list.push(`<div class="attachments">`);
+    for (const att of atts) {
+      const url = CONFIG.RELAY_URL + att.url;
+      if (att.kind === "image") {
+        list.push(`<a href="${escHtml(url)}" target="_blank" rel="noopener">` +
+                  `<img class="attach-image" src="${escHtml(url)}" ` +
+                  `alt="${escHtml(att.filename)}"></a>`);
+      } else if (att.kind === "video") {
+        list.push(`<a href="${escHtml(url)}" target="_blank" rel="noopener">` +
+                  `📄 ${escHtml(att.filename)} (${fmtSize(att.size)}) 영상 열기</a>`);
+      } else {
+        list.push(`<a class="attach-file" href="${escHtml(url)}" target="_blank" ` +
+                  `rel="noopener">📄 ${escHtml(att.filename)} ` +
+                  `(${fmtSize(att.size)}) 다운로드</a>`);
+      }
+    }
+    list.push(`</div>`);
+  }
+  list.push(`</div></div>`);
+  return list.join("");
+}
+
+function exportItemHtml(item) {
+  if (item.kind === "conclusion") {
+    const c = item.conclusion || {};
+    const lines = [
+      `결정된 것: ${(c.decided || []).join(" / ") || "없음"}`,
+      `보류된 것: ${(c.held || []).join(" / ") || "없음"}`,
+      `담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}`,
+      `대표님 승인 필요: ${approvalText(c.approval_needed)}`,
+    ];
+    return `<div class="conclusion-card">` +
+      `<div class="summary-title">📌 결론 카드 · ` +
+      `${escHtml(NAMES[item.source] || item.source)} · ${escHtml(fmtTime(item.created_at))}</div>` +
+      `<div class="summary-body">${escHtml(lines.join("\n"))}</div></div>`;
+  }
+  if (item.kind === "summary") {
+    if (!item.reply) return "";
+    return `<div class="summary-card">` +
+      `<div class="summary-title">📝 대화 요약 · ${escHtml(fmtTime(item.replied_at))}</div>` +
+      `<div class="summary-body">${escHtml(item.reply)}</div></div>`;
+  }
+  if (item.source === "web") {
+    return exportBubbleHtml("web", item.message, item.created_at, item);
+  }
+  if (item.passed) return `<div class="pass-line">${escHtml(NAMES[item.source] || item.source)} 패스</div>`;
+  if (item.status === "pending") return "";
+  if (item.reply || (item.attachments || []).length) {
+    return exportBubbleHtml(item.source, item.reply || "", item.replied_at, item);
+  }
+  return "";
+}
+
+function exportConclusionHtml() {
+  const section = $("#conclusion");
+  const card = lastConclusion;
+  if (section.hidden || !card) return "";
+  const cell = (title, lines, cls = "") => {
+    const body = (lines && lines.length)
+      ? lines.map((l) => `<li${cls ? ` class="${cls}"` : ""}>${escHtml(l)}</li>`).join("")
+      : `<li class="empty">없음</li>`;
+    return `<div class="cell"><h3>${title}</h3><ul>${body}</ul></div>`;
+  };
+  const needApproval = card.approval_needed === true ||
+    (typeof card.approval_needed === "string" && card.approval_needed.trim() !== "");
+  const summary = $("#conclusion-summary").textContent.trim();
+  const owners = Object.entries(card.owners || {}).map(([k, v]) => `${k} — ${v}`);
+  return `<section class="conclusion">` +
+    `<h2>📌 결론 카드 · ${escHtml(NAMES[card.source] || card.source)} · ` +
+    `${escHtml(fmtTime(card.created_at))}</h2>` +
+    (summary ? `<p class="summary">${escHtml(summary)}</p>` : "") +
+    `<div class="cells">` +
+    cell("✅ 결정된 것", card.decided || []) +
+    cell("⏸️ 보류된 것", card.held || []) +
+    cell("👤 담당자", owners) +
+    cell("🙋 대표님 승인 필요 여부", [approvalText(card.approval_needed)],
+      needApproval ? "yes" : "") +
+    `</div></section>`;
+}
+
+function buildExportHtml() {
+  const now = new Date();
+  const stamp = fmtTime(now.toISOString());
+  const agenda = selectedAgendaId
+    ? lastAgendas.find((a) => a.id === selectedAgendaId) : null;
+  const body = lastItems.map(exportItemHtml).filter(Boolean).join("\n");
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 비서실 회의록 · ${escHtml(stamp)}</title>
+<style>${EXPORT_CSS}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI 비서실 · 회의록</h1>
+    <span class="meta">${escHtml(stamp)} 저장</span>
+  </header>
+  ${agenda ? `<p class="agenda-line">🗂️ 안건: ${escHtml(agenda.title)}</p>` : ""}
+  ${exportConclusionHtml()}
+  <main class="feed">
+${body}
+  </main>
+  <footer>AI 비서실 · 대표님과 비서들의 대화 기록</footer>
+</div>
+</body>
+</html>
+`;
+}
+
+$("#export-html-btn")?.addEventListener("click", () => {
+  if (!hasFeedContent()) { alert("저장할 대화 내용이 아직 없어요."); return; }
+  downloadFile(`AI-비서실-회의록-${fileStamp()}.html`, buildExportHtml(),
+    "text/html;charset=utf-8");
+  setStatus("회의록을 HTML 파일로 저장했어요.");
+});
+
+$("#export-pdf-btn")?.addEventListener("click", () => {
+  if (!hasFeedContent()) { alert("인쇄할 대화 내용이 아직 없어요."); return; }
+  const section = $("#conclusion");
+  const grid = $("#conclusion-grid");
+  // 결론 카드가 접혀 있으면 인쇄하는 동안만 펼친다
+  const expand = !section.hidden && grid.hidden;
+  if (expand) grid.hidden = false;
+  const restore = () => {
+    if (expand) grid.hidden = true;
+    window.removeEventListener("afterprint", restore);
+  };
+  window.addEventListener("afterprint", restore);
+  $("#print-sub").textContent = fmtTime(new Date().toISOString());
+  window.print();
+});
+
 // ------------------------------------------------------------------ 결론 카드
 
 function approvalText(value) {

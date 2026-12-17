@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3">
 <title>AI 비서실</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=20261216d">
+<link rel="stylesheet" href="style.css?v=20261217a">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js?v=20261213k"></script>
 </head>
@@ -29,6 +29,8 @@
   <header>
     <h1><span class="title-logos" aria-label="피클, 뮤즈, 그록봇"><img src="logo-pickle.png?v=2" alt="피클" title="피클"><img src="logo-muse-jolly.png" alt="뮤즈" title="뮤즈"><img src="logo-grokbot.png?v=3" alt="그록봇" title="그록봇"></span> AI 비서실</h1>
     <span id="who"></span>
+    <button id="export-html-btn" type="button">HTML 저장</button>
+    <button id="export-pdf-btn" type="button">PDF 인쇄</button>
     <button id="logout" type="button">로그아웃</button>
   </header>
 
@@ -55,6 +57,8 @@
       </div>
     </div>
   </section>
+
+  <h2 id="print-title">AI 비서실 회의록<span id="print-sub"></span></h2>
 
   <section id="conclusion" aria-label="최신 결론 카드" hidden>
     <button type="button" id="conclusion-toggle" aria-expanded="false">
@@ -197,6 +201,6 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261216d"></script>
+<script src="app.js?v=20261217a"></script>
 </body>
 </html>
