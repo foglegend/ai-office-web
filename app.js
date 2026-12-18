@@ -965,6 +965,8 @@ function exportItemHtml(item) {
     const lines = [
       `결정된 것: ${(c.decided || []).join(" / ") || "없음"}`,
       `보류된 것: ${(c.held || []).join(" / ") || "없음"}`,
+      `반대 의견: ${(c.objections || []).join(" / ") || "없음"}`,
+      `미확인: ${(c.unknowns || []).join(" / ") || "없음"}`,
       `담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}`,
       `대표님 승인 필요: ${approvalText(c.approval_needed)}`,
     ];
@@ -1011,6 +1013,8 @@ function exportConclusionHtml() {
     `<div class="cells">` +
     cell("✅ 결정된 것", card.decided || []) +
     cell("⏸️ 보류된 것", card.held || []) +
+    cell("🗣️ 반대 의견", card.objections || []) +
+    cell("❓ 미확인", card.unknowns || []) +
     cell("👤 담당자", owners) +
     cell("🙋 대표님 승인 필요 여부", [approvalText(card.approval_needed)],
       needApproval ? "yes" : "") +
@@ -1237,7 +1241,8 @@ function renderConclusion(data) {
   $("#conclusion-approval").hidden = !needApproval;
   section.classList.toggle("needs-approval", needApproval);
   $("#conclusion-summary").textContent = conclusionExpanded ? "" :
-    snippet((card.decided || [])[0] || (card.held || [])[0] || "", 60);
+    snippet((card.decided || [])[0] || (card.held || [])[0] ||
+            (card.objections || [])[0] || (card.unknowns || [])[0] || "", 60);
   $("#conclusion-meta").textContent =
     `${NAMES[card.source] || card.source} · ${fmtTime(card.created_at)}`;
   conclList($("#concl-decided"), card.decided || []);
