@@ -512,13 +512,7 @@ $("#composer").addEventListener("submit", async (event) => {
   }
 });
 
-// Enter 전송 (Shift+Enter 줄바꿈, 한글 조합 중에는 전송 안 함)
-$("#input").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    $("#composer").requestSubmit();
-  }
-});
+// Enter는 줄바꿈만 한다. 전송은 보내기 버튼 클릭으로만 한다.
 
 // ------------------------------------------------------------------ 아침 브리핑 카드
 
