@@ -702,6 +702,8 @@ function conversationMarkdown(items) {
       lines.push(`## 📌 결론 카드 (${fmtTime(item.created_at)})`, ``,
         `- 결정된 것: ${(c.decided || []).join(" / ") || "없음"}`,
         `- 보류된 것: ${(c.held || []).join(" / ") || "없음"}`,
+        `- 반대 의견: ${(c.objections || []).join(" / ") || "없음"}`,
+        `- 미확인: ${(c.unknowns || []).join(" / ") || "없음"}`,
         `- 담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}`,
         `- 대표님 승인 필요: ${approvalText(c.approval_needed)}`, ``);
     } else if (item.kind === "summary") {
@@ -1240,6 +1242,8 @@ function renderConclusion(data) {
     `${NAMES[card.source] || card.source} · ${fmtTime(card.created_at)}`;
   conclList($("#concl-decided"), card.decided || []);
   conclList($("#concl-held"), card.held || []);
+  conclList($("#concl-objections"), card.objections || []);
+  conclList($("#concl-unknowns"), card.unknowns || []);
   conclList($("#concl-owners"),
     Object.entries(card.owners || {}).map(([k, v]) => `${k} — ${v}`));
   const approvalEl = $("#concl-approval");
@@ -1262,6 +1266,8 @@ function conclusionFeedCard(item) {
   body.textContent =
     `결정된 것: ${(c.decided || []).join(" / ") || "없음"}\n` +
     `보류된 것: ${(c.held || []).join(" / ") || "없음"}\n` +
+    `반대 의견: ${(c.objections || []).join(" / ") || "없음"}\n` +
+    `미확인: ${(c.unknowns || []).join(" / ") || "없음"}\n` +
     `담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}\n` +
     `대표님 승인 필요: ${approvalText(c.approval_needed)}`;
   card.append(title, body,
