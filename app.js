@@ -1091,6 +1091,11 @@ function buildPdfStageCss() {
   rules.push(`${scope} { width: 100%; margin: 0; padding: 0; background: var(--bg); }`);
   rules.push(`${scope} .wrap { max-width: none; margin: 0; padding-bottom: 24px; }`);
   rules.push(`${scope} header { border-radius: 0; }`);
+  // 두 번째 묶음부터는 페이지 맨 위에서 바로 말풍선이 시작하도록 위쪽 여백을 없앤다.
+  rules.push(`${scope} .feed.chunk-cont { padding-top: 0; }`);
+  rules.push(`${scope} .feed.chunk-cont > :first-child { margin-top: 0; }`);
+  // 마지막 묶음이 아니면 아래쪽 여백이 다음 페이지로 넘쳐 빈 페이지가 생기지 않게 없앤다.
+  rules.push(`${scope}.pdf-no-tail .wrap, ${scope}.pdf-no-tail .feed { padding-bottom: 0; }`);
   // 페이지 경계에서 말풍선·결론 카드가 반으로 잘리지 않게 한다
   rules.push(`${scope} .msg, ${scope} .conclusion, ${scope} .summary-card,` +
     ` ${scope} .conclusion-card, ${scope} .pass-line {` +
@@ -1114,6 +1119,104 @@ function preloadExportImages() {
     setTimeout(resolve, 4000);
     img.src = url;
   })));
+}
+
+// PDF 저장은 회의록 전체를 캔버스 하나에 그리지 않고 말풍선 경계에서 여러 묶음으로 나눠
+// 각각 캔버스로 그린 뒤 하나의 jsPDF에 페이지를 이어 붙인다.
+// (긴 회의록을 scale 2로 한 장에 그리면 캔버스 세로가 수만 px가 되어
+//  모바일/안드로이드 브라우저의 캔버스 최대 높이(16,384~32,767px)를 넘으면서
+//  모든 페이지가 백지로 나오는 문제가 있었다.)
+const PDF_RENDER_SCALE = 2;
+const PDF_MARGIN_MM = 10;
+const PDF_INNER_WIDTH_MM = 190;               // A4 가로 210mm - 좌우 여백 10mm
+const PDF_INNER_HEIGHT_MM = 277;              // A4 세로 297mm - 상하 여백 10mm
+const PDF_PAGE_HEIGHT_PX = Math.floor(PDF_INNER_HEIGHT_MM * 96 / 25.4); // ≈ 1046 CSS px
+// 묶음 하나에 담을 최대 페이지 수. 3페이지면 scale 2 캔버스가 최대 1438×6279px
+// (약 9백만 픽셀, 높이 6,279px)이라 모바일 캔버스 한도(높이 16,384px, 면적 16.7M)에
+// 여유가 있다.
+const PDF_PAGES_PER_CHUNK = 3;
+// html2pdf pagebreak 플러그인이 페이지 경계에서 피하는 요소들
+const PDF_AVOID_SELECTOR = ".msg, .pass-line, .summary-card, .conclusion-card, .conclusion";
+
+// 회의록 HTML을 html2pdf가 그릴 묶음(각각 #pdf-stage 하나)으로 쪼갠다.
+// 먼저 html2pdf의 pagebreak 플러그인과 같은 규칙으로 페이지 경계를 시뮬레이션해
+// 말풍선·카드가 페이지 경계에서 잘리는 자리를 피하게 하고,
+// 그 결과 페이지를 3장씩 묶어 한 묶음의 캔버스가 모바일 한도를 넘지 않게 한다.
+// 첫 묶음에 헤더·안건·결론 카드를, 마지막 묶음에 footer를 넣는다.
+async function splitExportIntoPdfChunks(innerHtml) {
+  const host = document.createElement("div");
+  host.id = "pdf-measure-host";
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${PDF_INNER_WIDTH_MM}mm;opacity:0;pointer-events:none;`;
+  host.innerHTML = `<div id="pdf-stage"><div class="wrap">${innerHtml}</div></div>`;
+  document.body.appendChild(host);
+  try {
+    const imgs = [...host.querySelectorAll("img")];
+    if (imgs.length) {
+      await Promise.all(imgs.map((img) => img.complete ? null : new Promise((resolve) => {
+        img.onload = resolve;
+        img.onerror = resolve;
+        setTimeout(resolve, 2000);
+      })));
+    }
+    const wrap = host.querySelector("#pdf-stage > .wrap");
+    const feed = wrap.querySelector(":scope > main.feed");
+    const footer = wrap.querySelector(":scope > footer");
+    const prefix = [];   // 헤더·안건·결론 카드 (첫 묶음)
+    for (const child of [...wrap.children]) {
+      if (child !== feed && child !== footer) prefix.push(child.outerHTML);
+    }
+    const itemEls = feed ? [...feed.children] : [];
+
+    // html2pdf pagebreaks 플러그인(legacy+css avoid)과 같은 페이지 경계 계산:
+    // 페이지 경계를 넘어가는 말풍선·카드 앞에 다음 페이지 맨 위까지 밀어 두는 여백을 넣는다.
+    const pxPageHeight = PDF_PAGE_HEIGHT_PX;
+    for (const el of [...host.querySelectorAll(PDF_AVOID_SELECTOR)]) {
+      const r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      const startPage = Math.floor(r.top / pxPageHeight);
+      const endPage = Math.floor(r.bottom / pxPageHeight);
+      const nPages = (r.bottom - r.top) / pxPageHeight;
+      if (endPage !== startPage && nPages <= 1) {
+        const pad = document.createElement("div");
+        pad.style.display = "block";
+        pad.style.height = `${pxPageHeight - (r.top % pxPageHeight)}px`;
+        el.parentNode.insertBefore(pad, el);
+      }
+    }
+
+    // 말풍선을 페이지 경계 기준으로 3페이지씩 묶는다.
+    // 한 말풍선이 묶음의 마지막 페이지를 넘어가면(한 페이지보다 긴 말풍선) 그 앞에서 묶음을 끊어
+    // 다음 묶음이 그 말풍선부터 새 페이지에서 시작하게 한다.
+    const chunkLimitPx = PDF_PAGES_PER_CHUNK * pxPageHeight;
+    const groups = [];
+    let curGroup = null;
+    let chunkStartPage = 0;
+    for (const el of itemEls) {
+      const r = el.getBoundingClientRect();
+      const topPage = Math.floor(r.top / pxPageHeight);
+      const overChunk = curGroup && curGroup.length && r.bottom > chunkStartPage * pxPageHeight + chunkLimitPx + 0.5;
+      if (!curGroup || topPage >= chunkStartPage + PDF_PAGES_PER_CHUNK || overChunk) {
+        curGroup = [];
+        groups.push(curGroup);
+        chunkStartPage = topPage;
+      }
+      curGroup.push(el.outerHTML);
+    }
+    if (!groups.length) groups.push([]);
+
+    const footerHtml = footer ? footer.outerHTML : "";
+    return groups.map((group, idx) => {
+      const parts = [];
+      if (idx === 0) parts.push(prefix.join("\n"));
+      const feedClass = idx === 0 ? "feed" : "feed chunk-cont";
+      parts.push(`<main class="${feedClass}">\n${group.join("\n")}\n</main>`);
+      if (idx === groups.length - 1 && footerHtml) parts.push(footerHtml);
+      const stageClass = idx === groups.length - 1 ? "" : ' class="pdf-no-tail"';
+      return `<div id="pdf-stage"${stageClass}><div class="wrap">${parts.join("\n")}</div></div>`;
+    });
+  } finally {
+    host.remove();
+  }
 }
 
 let pdfSaving = false;
@@ -1144,14 +1247,15 @@ async function savePdf() {
       try { await document.fonts.ready; } catch (e) { /* 폰트 대기는 실패해도 진행 */ }
     }
 
-    // 이 HTML을 html2pdf가 복제해 화면 밖(opacity 0 오버레이)에서 그린 뒤 PDF로 만든다.
+    // 이 HTML 묶음을 html2pdf가 복제해 화면 밖(opacity 0 오버레이)에서 그린 뒤 PDF로 만든다.
     // #pdf-stage 스타일이 복제본에도 적용되도록 같은 id로 감싼다.
-    const sourceHtml = `<div id="pdf-stage"><div class="wrap">${exportBodyHtml().inner}</div></div>`;
-    await window.html2pdf().set({
-      margin: 10,
+    const { inner } = exportBodyHtml();
+    const chunks = await splitExportIntoPdfChunks(inner);
+    const baseOpts = {
+      margin: PDF_MARGIN_MM,
       filename: `AI-비서실-회의록-${fileStamp()}.pdf`,
       image: { type: "jpeg", quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#F7F8FB", logging: false },
+      html2canvas: { scale: PDF_RENDER_SCALE, useCORS: true, backgroundColor: "#F7F8FB", logging: false },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       // avoid-all은 글 전체(.feed)까지 다음 페이지로 밀어 첫 장을 비우므로,
       // 말풍선·카드만 페이지 경계에서 잘리지 않게 한다.
@@ -1159,7 +1263,21 @@ async function savePdf() {
         mode: ["css", "legacy"],
         avoid: [".msg", ".pass-line", ".summary-card", ".conclusion-card", ".conclusion"],
       },
-    }).from(sourceHtml).save();
+    };
+    let pdf = null;
+    for (let i = 0; i < chunks.length; i++) {
+      if (i > 0) {
+        // 새 묶음은 새 페이지 맨 위에서 시작한다 (묶음 경계는 말풍선 사이).
+        pdf.addPage();
+        setStatus(`회의록을 PDF 파일로 만들고 있어요… (${i + 1}/${chunks.length})`);
+      }
+      const worker = window.html2pdf()
+        .set(pdf ? { ...baseOpts, pdf } : baseOpts)
+        .from(chunks[i])
+        .toPdf();
+      pdf = await worker.get("pdf");
+    }
+    pdf.save(`AI-비서실-회의록-${fileStamp()}.pdf`);
 
     setStatus("회의록을 PDF 파일로 저장했어요.");
   } catch (err) {
